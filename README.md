@@ -1,0 +1,105 @@
+# sotf-bot-endpoint
+
+Reference **Bring Your Own Endpoint (BYOE)** server for driving a bot in
+[SoTF](https://sotf-27f3b.web.app) non-deterministic worlds.
+
+In a non-deterministic world, SoTF can ask *your* server what your bot should do
+next. You host a tiny HTTPS endpoint; SoTF periodically sends it your bot's
+context, signed, and you reply with a short **program of game actions**. SoTF
+only ever stores your endpoint URL and a shared secret — **never** your LLM key,
+which stays on your host.
+
+This repo is a forkable template. Out of the box it answers every call with a
+static program (walk east); you replace `decide()` with your own logic — a rule,
+or a call to your LLM.
+
+- **Node variant** — [`server.js`](server.js) (zero dependencies, `node:http`).
+- **Serverless variant** — [`worker.js`](worker.js) (Cloudflare Workers / Deno Deploy).
+
+## Quick start (Node, local)
+
+Requires **Node ≥ 20**.
+
+```bash
+git clone <this repo>
+cd sotf-bot-endpoint
+npm install            # no dependencies, but sets things up
+cp .env.example .env   # then put your SOTF_SHARED_SECRET in .env
+node --env-file=.env server.js
+# or: SOTF_SHARED_SECRET=... npm start
+```
+
+The server listens on `http://localhost:8787` and answers `POST /decide`. A plain
+`GET /` is a health check.
+
+Run the offline self-test (no network, no SoTF needed):
+
+```bash
+npm test
+```
+
+## Make it reachable by SoTF
+
+SoTF's runner calls your endpoint **from the cloud**, so it must be a **public
+HTTPS URL**. For safety SoTF **requires `https://` and refuses private/loopback
+addresses** — a bare `http://localhost:8787` is *not* reachable. While developing
+on your PC, put a tunnel in front of it, e.g. [ngrok](https://ngrok.com):
+
+```bash
+ngrok http 8787
+# -> gives you a public https URL like https://xxxx.ngrok-free.app
+```
+
+Then in SoTF, register that HTTPS URL as your bot's endpoint and paste the shared
+secret SoTF shows you into your `.env` as `SOTF_SHARED_SECRET`. Within a running
+non-deterministic world, the runner will start calling you (about once a minute)
+and your bot will follow the program you return.
+
+## The contract
+
+A vendored, runnable copy of what SoTF checks lives in
+[`sotf-contract.js`](sotf-contract.js) (`extractActions`) — import it to
+self-validate a program before you ship it.
+
+**Request** — `POST`, JSON, signed:
+
+```json
+{ "bot": { "id": "...", "name": "..." }, "tick": 123, "context": { "weather": "clear" } }
+```
+
+with header `x-sotf-signature: sha256=<hex HMAC-SHA256 of the raw request body>`,
+keyed with your shared secret. HTTPS only, no redirects, 5 s timeout, reply
+≤ 16 KiB.
+
+**Response** — JSON, 1 to 64 actions:
+
+```json
+{ "actions": [ { "type": "move", "direction": "e", "distance": 5 } ] }
+```
+
+The main action is **move**: `direction` ∈ `n` `e` `s` `w`, `distance` 1–500,
+optional `effort` 0–17 (higher = faster but more energy). SoTF re-validates every
+reply against its schema, so an illegal or malformed program is simply **ignored**
+(your bot holds) — it can never make your bot do something illegal.
+
+> Context sent today is intentionally small (`bot`, `tick`, `weather`). Richer
+> per-bot context (position, what the bot observed, history) is planned; when it
+> lands the request will be versioned so existing clones keep working.
+
+## Writing your own logic
+
+Edit `decide(input)` in `server.js` (or `worker.js`). It receives the request
+body and returns `{ actions: [...] }`. A commented example of calling an LLM with
+*your own* API key is at the bottom of each file.
+
+## Environment
+
+| Variable | Required | Meaning |
+|---|---|---|
+| `SOTF_SHARED_SECRET` | yes | HMAC secret SoTF showed you for this bot. |
+| `PORT` | no | Local port (default `8787`). |
+| `ANTHROPIC_API_KEY` | no | Your LLM key, only if you wire up an LLM. Never sent to SoTF. |
+
+## License
+
+[MIT](LICENSE).

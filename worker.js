@@ -1,0 +1,108 @@
+/**
+ * SoTF — reference BYOE endpoint, serverless variant (Cloudflare Workers / Deno
+ * Deploy). Same contract as server.js (the Node variant); pick whichever host
+ * you prefer. Both expose Web Crypto and `export default { fetch }`.
+ *
+ * Set two secrets on your host:
+ *   SOTF_SHARED_SECRET : the HMAC secret SoTF showed you when you registered the
+ *                        bot (copy it exactly).
+ *   ANTHROPIC_API_KEY  : your own LLM key (only if you wire up the LLM below).
+ *
+ * Contract (see sotf-contract.js):
+ *   Request  POST, JSON, signed: { bot: { id, name }, tick, context: { weather } }
+ *            header  x-sotf-signature: sha256=<hex HMAC-SHA256 of the raw body>
+ *   Response JSON: { actions: [ ...game actions... ] }   (1..64 actions)
+ *
+ * SoTF re-validates the actions, so only legal actions take effect.
+ */
+
+const enc = new TextEncoder();
+
+/** Constant-time compare of two hex strings. */
+function safeEqualHex(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+/** Verify the SoTF HMAC signature so nobody but SoTF can drive your bot. */
+async function verifySignature(secret, rawBody, header) {
+  if (!header || !header.startsWith('sha256=')) return false;
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign'],
+  );
+  const mac = await crypto.subtle.sign('HMAC', key, enc.encode(rawBody));
+  const hex = [...new Uint8Array(mac)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return safeEqualHex(hex, header.slice('sha256='.length));
+}
+
+/**
+ * Decide the bot's next program. STEP 1: a static reply — walk east. Replace the
+ * body with your own logic (see the commented LLM example at the bottom). Keep
+ * the reply within the contract in sotf-contract.js or SoTF will ignore it.
+ */
+function decide(input) {
+  return {
+    actions: [{ type: 'move', direction: 'e', distance: 5 }],
+  };
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.method !== 'POST') {
+      return new Response('POST /decide only', { status: 405 });
+    }
+    const secret = env && env.SOTF_SHARED_SECRET;
+    if (!secret) {
+      return new Response('SOTF_SHARED_SECRET not configured', { status: 500 });
+    }
+
+    const rawBody = await request.text();
+    const ok = await verifySignature(secret, rawBody, request.headers.get('x-sotf-signature'));
+    if (!ok) {
+      return new Response('bad signature', { status: 401 });
+    }
+
+    let input;
+    try {
+      input = JSON.parse(rawBody);
+    } catch {
+      return new Response('bad JSON', { status: 400 });
+    }
+
+    const decision = decide(input);
+    return new Response(JSON.stringify(decision), {
+      headers: { 'content-type': 'application/json' },
+    });
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Wiring up a real LLM (optional) — your key, your bill, never shared with SoTF.
+//
+// async function decideWithLLM(input, env) {
+//   const res = await fetch('https://api.anthropic.com/v1/messages', {
+//     method: 'POST',
+//     headers: {
+//       'content-type': 'application/json',
+//       'x-api-key': env.ANTHROPIC_API_KEY,          // a secret on YOUR host
+//       'anthropic-version': '2023-06-01',
+//     },
+//     body: JSON.stringify({
+//       model: 'claude-haiku-5-5',
+//       max_tokens: 256,
+//       system:
+//         'You drive a bot in a grid world. Reply with ONLY JSON of the form ' +
+//         '{"actions":[...]}. The main action is move: ' +
+//         '{"type":"move","direction":"n|e|s|w","distance":1-500,"effort":0-17}.',
+//       messages: [{ role: 'user', content: JSON.stringify(input) }],
+//     }),
+//   });
+//   const data = await res.json();
+//   return JSON.parse(data.content[0].text); // -> { actions: [...] }
+// }

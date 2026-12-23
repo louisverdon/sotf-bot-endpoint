@@ -1,0 +1,28 @@
+{
+  "name": "sotf-bot-endpoint",
+  "version": "0.1.0",
+  "description": "Reference Bring-Your-Own-Endpoint (BYOE) server for driving a SoTF bot in non-deterministic worlds. Clone it, run it on your PC, and return a program of game actions.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "keywords": [
+    "sotf",
+    "bot",
+    "endpoint",
+    "byoe"
+  ],
+  "files": [
+    "server.js",
+    "sotf-contract.js",
+    "worker.js",
+    "README.md",
+    "LICENSE",
+    ".env.example"
+  ]
+}
