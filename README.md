@@ -50,8 +50,9 @@ ngrok http 8787
 # -> gives you a public https URL like https://xxxx.ngrok-free.app
 ```
 
-Then in SoTF, register that HTTPS URL as your bot's endpoint and paste the shared
-secret SoTF shows you into your `.env` as `SOTF_SHARED_SECRET`. Within a running
+Then in SoTF, register that HTTPS URL as your bot's endpoint, and paste your
+**SoTF key** (Profile → *Generate my SoTF key*) into your `.env` as
+`SOTF_SHARED_SECRET`. One key signs the calls to all your endpoint bots. Within a running
 non-deterministic world, the runner will start calling you (about once a minute)
 and your bot will follow the program you return.
 
@@ -96,7 +97,7 @@ body and returns `{ actions: [...] }`. A commented example of calling an LLM wit
 
 | Variable | Required | Meaning |
 |---|---|---|
-| `SOTF_SHARED_SECRET` | yes | HMAC secret SoTF showed you for this bot. |
+| `SOTF_SHARED_SECRET` | yes | Your SoTF key, from your profile (one key for all your endpoint bots). |
 | `PORT` | no | Local port (default `8787`). |
 | `ANTHROPIC_API_KEY` | no | Your LLM key, only if you wire up an LLM. Never sent to SoTF. |
 

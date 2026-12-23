@@ -17,8 +17,9 @@
  * legal actions ever take effect — a bad answer is ignored (the bot holds).
  *
  * Env:
- *   SOTF_SHARED_SECRET : the HMAC secret SoTF showed you when you registered the
- *                        bot (copy it exactly). Required.
+ *   SOTF_SHARED_SECRET : your SoTF key, from your SoTF profile (Profile ->
+ *                        Generate my SoTF key). One key for all your endpoint
+ *                        bots. Required.
  *   PORT               : local port to listen on (default 8787).
  *   ANTHROPIC_API_KEY  : your own LLM key — only if you wire up an LLM (see README).
  */

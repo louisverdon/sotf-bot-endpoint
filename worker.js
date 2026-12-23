@@ -4,8 +4,8 @@
  * you prefer. Both expose Web Crypto and `export default { fetch }`.
  *
  * Set two secrets on your host:
- *   SOTF_SHARED_SECRET : the HMAC secret SoTF showed you when you registered the
- *                        bot (copy it exactly).
+ *   SOTF_SHARED_SECRET : your SoTF key, from your SoTF profile (Profile ->
+ *                        Generate my SoTF key). One key for all your endpoint bots.
  *   ANTHROPIC_API_KEY  : your own LLM key (only if you wire up the LLM below).
  *
  * Contract (see sotf-contract.js):
