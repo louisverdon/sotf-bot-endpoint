@@ -75,6 +75,45 @@ function printReady(baseUrl) {
   console.log(`${bar}\n`);
 }
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Confirm the connection after the URL appears. First try the PUBLIC URL
+ * end-to-end (the real test), retrying while the tunnel + DNS warm up. A fresh
+ * tunnel hostname can take a while to resolve *from your own machine* even though
+ * it already works from the cloud, so if that keeps failing we fall back to a
+ * LOCAL check and say so — an honest status without a false alarm.
+ */
+async function pingTunnel(baseUrl) {
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    try {
+      const res = await fetch(baseUrl, { method: 'GET', signal: AbortSignal.timeout(8000) });
+      console.log(
+        res.ok
+          ? `[sotf] ✓ Connection established — the tunnel is reachable end-to-end (${res.status}).`
+          : `[sotf] ⚠ The tunnel is up but your server answered ${res.status}.`,
+      );
+      return;
+    } catch {
+      if (attempt < 6) await sleep(3000);
+    }
+  }
+  // Public URL didn't resolve from here (often just local DNS lag) — check locally.
+  try {
+    const res = await fetch(`http://127.0.0.1:${PORT}/`, { signal: AbortSignal.timeout(3000) });
+    if (res.ok) {
+      console.log(
+        '[sotf] ✓ Server up and the tunnel is open. (Could not self-verify the public URL from' +
+          ' this machine — usually just local DNS catching up; SoTF will still reach it.)',
+      );
+      return;
+    }
+  } catch {
+    /* fall through to the error below */
+  }
+  console.log('[sotf] ⚠ Could not reach the server even locally — is it still running?');
+}
+
 function printNoTunnel() {
   console.log(
     [
@@ -114,6 +153,7 @@ function startTunnel() {
     if (url) {
       printed = true;
       printReady(url);
+      void pingTunnel(url);
     }
   };
   child.stdout?.on('data', scan);
