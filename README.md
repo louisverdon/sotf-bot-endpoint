@@ -43,15 +43,42 @@ npm test
 SoTF's runner calls your endpoint **from the cloud**, so it must be a **public
 HTTPS URL**. For safety SoTF **requires `https://` and refuses private/loopback
 addresses** — a bare `http://localhost:8787` is *not* reachable. While developing
-on your PC, put a tunnel in front of it, e.g. [ngrok](https://ngrok.com):
+on your PC, put a tunnel in front of it.
+
+### One command: server + public URL
+
+If you have [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)
+(no account needed) or [ngrok](https://ngrok.com/download) on your PATH, one
+command starts the server, opens a tunnel, and prints the exact URL to copy:
+
+```bash
+npm run tunnel
+```
+
+It prints something like:
+
+```
+ Copy this URL into SoTF → Profile → "My endpoint URL":
+
+     https://xxxx.trycloudflare.com/decide
+```
+
+Paste that into SoTF → **Profile → "My endpoint URL"** (SoTF keeps only its origin
+and uses each bot's own `/decide` path), or into a bot's `behavior.endpoint`. Keep
+it running while you test — `Ctrl+C` stops the server and the tunnel together.
+
+### Manual tunnel
+
+Prefer to run the tunnel yourself? Start the server (`node --env-file=.env
+server.js`) and point any tunnel at port `8787`, e.g. [ngrok](https://ngrok.com):
 
 ```bash
 ngrok http 8787
 # -> gives you a public https URL like https://xxxx.ngrok-free.app
 ```
 
-Then in SoTF, register that HTTPS URL as your bot's endpoint, and paste your
-**SoTF key** (Profile → *Generate my SoTF key*) into your `.env` as
+Either way, register that HTTPS URL (ending in `/decide`) as your bot's endpoint,
+and paste your **SoTF key** (Profile → *Generate my SoTF key*) into your `.env` as
 `SOTF_SHARED_SECRET`. One key signs the calls to all your endpoint bots. Within a running
 non-deterministic world, the runner will start calling you (about once a minute)
 and your bot will follow the program you return.

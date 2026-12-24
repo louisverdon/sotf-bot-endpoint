@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node server.js",
+    "tunnel": "node run.js",
     "test": "node --test"
   },
   "keywords": [
@@ -19,6 +20,7 @@
   ],
   "files": [
     "server.js",
+    "run.js",
     "sotf-contract.js",
     "worker.js",
     "README.md",
