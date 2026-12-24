@@ -1,3 +1,9 @@
 node_modules/
 .env
 *.log
+
+# Portable tunnel binaries dropped in the folder for local dev (never shipped).
+cloudflared.exe
+cloudflared
+ngrok.exe
+ngrok

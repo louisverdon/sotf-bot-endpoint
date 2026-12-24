@@ -67,6 +67,11 @@ Paste that into SoTF → **Profile → "My endpoint URL"** (SoTF keeps only its 
 and uses each bot's own `/decide` path), or into a bot's `behavior.endpoint`. Keep
 it running while you test — `Ctrl+C` stops the server and the tunnel together.
 
+> **No admin rights (Windows)?** You don't need the installer. Download a portable
+> `cloudflared.exe` from [Cloudflare's releases](https://github.com/cloudflare/cloudflared/releases/latest)
+> into this folder and `npm run tunnel` will find it (or set the `CLOUDFLARED`
+> environment variable to its full path).
+
 ### Manual tunnel
 
 Prefer to run the tunnel yourself? Start the server (`node --env-file=.env

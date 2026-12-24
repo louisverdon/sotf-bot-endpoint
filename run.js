@@ -14,7 +14,13 @@
  */
 
 import { spawn, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildServer } from './server.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const EXE = process.platform === 'win32' ? '.exe' : '';
 
 // Load .env (Node >= 20.12) so `npm run tunnel` just works; otherwise rely on the
 // environment, like `npm start` does.
@@ -29,10 +35,24 @@ if (typeof process.loadEnvFile === 'function') {
 const PORT = Number(process.env.PORT ?? 8787);
 const PATHNAME = '/decide';
 
-/** Is a command on PATH (and runnable)? */
-function available(tool) {
-  const probe = spawnSync(`${tool} --version`, { shell: true, stdio: 'ignore' });
-  return probe.status === 0;
+/**
+ * Resolve a tunnel tool to something we can spawn, or null. Looks, in order, at
+ * an explicit path in `envVar`, a binary dropped next to this script (e.g. a
+ * portable `cloudflared.exe` in the project folder — handy on Windows with no
+ * admin rights), then the command on PATH.
+ */
+function resolveTool(name, envVar) {
+  const fromEnv = process.env[envVar];
+  if (fromEnv && existsSync(fromEnv)) return fromEnv;
+  const local = path.join(HERE, `${name}${EXE}`);
+  if (existsSync(local)) return local;
+  const probe = spawnSync(`${name} --version`, { shell: true, stdio: 'ignore' });
+  return probe.status === 0 ? name : null;
+}
+
+/** Quote a command path for the shell if it has spaces or odd characters. */
+function quote(cmd) {
+  return /[^\w.\\/:-]/.test(cmd) ? `"${cmd}"` : cmd;
 }
 
 /** First public https URL in a chunk of a tunnel tool's output, if any. */
@@ -64,24 +84,25 @@ function printNoTunnel() {
       '       a PUBLIC https URL. Install one of:',
       '         cloudflared  https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/',
       '         ngrok        https://ngrok.com/download',
-      `       then re-run \`npm run tunnel\`. Or start your own tunnel to port ${PORT}`,
-      `       and use its https URL + ${PATHNAME}.`,
+      '       No admin rights? Drop a portable cloudflared.exe into this project',
+      '       folder (or set the CLOUDFLARED env var to its path) and re-run.',
+      `       Or start your own tunnel to port ${PORT} and use its https URL + ${PATHNAME}.`,
       '',
     ].join('\n'),
   );
 }
 
 function startTunnel() {
-  const tool = available('cloudflared') ? 'cloudflared' : available('ngrok') ? 'ngrok' : null;
-  if (!tool) {
+  const cloudflared = resolveTool('cloudflared', 'CLOUDFLARED');
+  const ngrok = cloudflared ? null : resolveTool('ngrok', 'NGROK');
+  if (!cloudflared && !ngrok) {
     printNoTunnel();
     return;
   }
 
-  const command =
-    tool === 'cloudflared'
-      ? `cloudflared tunnel --url http://localhost:${PORT}`
-      : `ngrok http ${PORT} --log=stdout --log-format=logfmt`;
+  const [tool, command] = cloudflared
+    ? ['cloudflared', `${quote(cloudflared)} tunnel --url http://localhost:${PORT}`]
+    : ['ngrok', `${quote(ngrok)} http ${PORT} --log=stdout --log-format=logfmt`];
 
   console.log(`[sotf] opening a public tunnel with ${tool}…`);
   const child = spawn(command, { shell: true });
