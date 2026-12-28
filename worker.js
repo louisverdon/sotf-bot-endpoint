@@ -116,8 +116,9 @@ export default {
 //       max_tokens: 256,
 //       system:
 //         'You drive a bot in a grid world. Reply with ONLY JSON of the form ' +
-//         '{"actions":[...]}. The main action is move: ' +
-//         '{"type":"move","direction":"n|e|s|w","distance":1-500,"effort":0-17}.',
+//         '{"actions":[...]}. The main action is move, either ' +
+//         '{"type":"move","direction":"n|e|s|w","distance":1-500,"effort":0-17} or ' +
+//         '{"type":"move","to":{"x":<int>,"y":<int>}} to walk to a cell you saw (its x,y are in vision).',
 //       messages: [{ role: 'user', content: JSON.stringify(input) }],
 //     }),
 //   });

@@ -8,17 +8,19 @@
  *
  * The request SoTF POSTs is versioned (`v`) and only ever GROWS — new fields are
  * added, never removed or renamed — so an older clone that ignores the extra
- * fields keeps working. Version 2 adds the per-bot context `self`, `vision` and
- * `history` next to the original `bot` / `tick` / `context`:
+ * fields keeps working. Version 2 added the per-bot context `self`, `vision` and
+ * `history` next to the original `bot` / `tick` / `context`. Version 3 adds the
+ * ABSOLUTE coordinate `x`/`y` to each perceived cell and bot (next to the relative
+ * `dx`/`dy`), so you can hand a seen cell straight to a `move { to }`:
  *
  *   {
- *     v: 2,
+ *     v: 3,
  *     bot: { id, name }, tick, context: { weather },
  *     self:   { x, y, facing, energy, health },        // the bot's own state
  *     vision: {                                         // last `observe`; null until it observes
  *       at: { x, y },                                   // where it observed (absolute)
- *       tiles: [ { dx, dy, tile, edge } ],              // perceived cells, RELATIVE offsets
- *       bots:  [ { dx, dy } ]                           // perceived bots, RELATIVE offsets
+ *       tiles: [ { dx, dy, x, y, tile, edge } ],        // perceived cells: relative + ABSOLUTE
+ *       bots:  [ { dx, dy, x, y } ]                     // perceived bots: relative + ABSOLUTE
  *     },
  *     history: [ { tick, n, fallback? } ]               // the last few decisions, compact
  *   }
@@ -27,21 +29,27 @@
  * to read or ignore.
  */
 
-export const CONTRACT_VERSION = 2;
+export const CONTRACT_VERSION = 3;
 
 export const MOVE_DIRECTIONS = ['n', 'e', 's', 'w'];
 export const MAX_MOVE_DISTANCE = 500;
 export const MAX_MOVE_EFFORT = 17;
 export const MAX_ACTIONS = 64;
 const MAX_ACTION_DEPTH = 20;
+// Sanity cap for an absolute `move { to }` coordinate; SoTF clamps to the real
+// world bounds at run time.
+const MAX_COORD = 1_000_000;
 
 function isIntIn(v, min, max) {
   return typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 }
 
 /**
- * Re-validate the numeric/literal fields of the NEW `move` form (US-57):
- * `{type:'move', direction, distance, effort?}`. Non-numeric distance/effort are
+ * Re-validate the numeric/literal fields of the two parametric `move` forms:
+ *   { type:'move', direction, distance, effort? }   — walk a compass direction
+ *   { type:'move', to:{x,y}, distance?, effort? }   — walk to an absolute coord
+ * `to` must be plain non-negative integers (a coordinate cannot be an expression),
+ * and `to` + `direction` together is a conflict. Non-numeric distance/effort are
  * Value expressions, left to the SoTF client validator. Legacy `move{distance}`,
  * `run` and `swim` are not inspected. Walks `then`/`else`/`while`.
  */
@@ -50,7 +58,13 @@ function moveActionsValid(list, depth) {
   if (depth > MAX_ACTION_DEPTH) return false;
   for (const a of list) {
     if (typeof a !== 'object' || a === null) continue;
-    if (a.type === 'move' && (a.direction !== undefined || a.effort !== undefined)) {
+    if (a.type === 'move' && a.to !== undefined) {
+      if (a.direction !== undefined) return false; // `to` + `direction` conflict
+      if (typeof a.to !== 'object' || a.to === null) return false;
+      if (!isIntIn(a.to.x, 0, MAX_COORD) || !isIntIn(a.to.y, 0, MAX_COORD)) return false;
+      if (typeof a.distance === 'number' && !isIntIn(a.distance, 1, MAX_MOVE_DISTANCE)) return false;
+      if (typeof a.effort === 'number' && !isIntIn(a.effort, 0, MAX_MOVE_EFFORT)) return false;
+    } else if (a.type === 'move' && (a.direction !== undefined || a.effort !== undefined)) {
       if (!MOVE_DIRECTIONS.includes(a.direction)) return false; // also: effort w/o direction
       if (typeof a.distance === 'number' && !isIntIn(a.distance, 1, MAX_MOVE_DISTANCE)) return false;
       if (typeof a.effort === 'number' && !isIntIn(a.effort, 0, MAX_MOVE_EFFORT)) return false;

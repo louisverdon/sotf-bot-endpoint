@@ -103,6 +103,13 @@ test('GET is a plain health check (200)', async () => {
   });
 });
 
+test('contract: accepts move { to } and rejects a malformed one (v3)', () => {
+  assert.ok(extractActions({ actions: [{ type: 'move', to: { x: 12, y: 7 } }] }));
+  assert.ok(extractActions({ actions: [{ type: 'move', to: { x: 0, y: 0 }, distance: 5, effort: 2 }] }));
+  assert.equal(extractActions({ actions: [{ type: 'move', to: { x: -1, y: 0 } }] }), null);
+  assert.equal(extractActions({ actions: [{ type: 'move', to: { x: 1, y: 2 }, direction: 'n' }] }), null);
+});
+
 test('verifySignature: accepts a good signature, rejects tampering and a missing header', () => {
   const body = JSON.stringify(SAMPLE);
   assert.equal(verifySignature(SECRET, body, sign(body)), true);

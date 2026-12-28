@@ -100,15 +100,15 @@ self-validate a program before you ship it.
 
 ```json
 {
-  "v": 2,
+  "v": 3,
   "bot": { "id": "...", "name": "..." },
   "tick": 123,
   "context": { "weather": "clear" },
   "self": { "x": 240, "y": 251, "facing": "north", "energy": 95, "health": 100 },
   "vision": {
     "at": { "x": 240, "y": 251 },
-    "tiles": [ { "dx": 1, "dy": 0, "tile": "water", "edge": false } ],
-    "bots":  [ { "dx": -3, "dy": 2 } ]
+    "tiles": [ { "dx": 1, "dy": 0, "x": 241, "y": 251, "tile": "water", "edge": false } ],
+    "bots":  [ { "dx": -3, "dy": 2, "x": 237, "y": 253 } ]
   },
   "history": [ { "tick": 128, "n": 1 } ]
 }
@@ -124,9 +124,11 @@ removed — so your clone keeps working across SoTF updates. The context fields:
 - **`self`** — your bot's own state: absolute position `x`/`y`, `facing`
   (`north`/`east`/`south`/`west`), `energy`, `health`.
 - **`vision`** — what your bot saw at its last `observe`, or `null` if it hasn't
-  observed yet. `at` is where it observed (absolute); `tiles` and `bots` are
-  **relative** offsets (`dx`/`dy`) from the bot, with each tile's terrain and an
-  `edge` flag (true past the world border).
+  observed yet. `at` is where it observed (absolute); each entry of `tiles` and
+  `bots` carries both the **relative** offset (`dx`/`dy`) from the bot and its
+  **absolute** world coordinate (`x`/`y`), with each tile's terrain and an `edge`
+  flag (true past the world border). Hand an absolute `x`/`y` straight to a
+  `move { to }` (below) to walk the bot to that cell.
 - **`history`** — the last few decisions, compact: `tick`, action count `n`, and
   `fallback: true` if SoTF had to fall back (your endpoint was unreachable then).
 
@@ -136,7 +138,9 @@ removed — so your clone keeps working across SoTF updates. The context fields:
 { "actions": [ { "type": "move", "direction": "n", "distance": 1 } ] }
 ```
 
-The main action is **move**: `direction` ∈ `n` `e` `s` `w`, `distance` 1–500,
+The main action is **move**, in two forms: by compass `direction` ∈ `n` `e` `s`
+`w` with a `distance` 1–500, or toward an absolute coordinate with
+`to: { x, y }` (walks there and stops; optional `distance` caps it). Both take an
 optional `effort` 0–17 (higher = faster but more energy). SoTF re-validates every
 reply against its schema, so an illegal or malformed program is simply **ignored**
 (your bot holds) — it can never make your bot do something illegal.
@@ -170,13 +174,10 @@ export function decide(input) {
   if (input?.self?.health > 0 && input?.self?.energy < 20) {
     return { actions: [{ type: 'rest', ticks: 200 }] };
   }
-  // Saw water last observe? Step toward it (tiles are relative to the bot).
+  // Saw water last observe? Walk straight to that cell by its absolute coordinate.
   const water = input?.vision?.tiles?.find((t) => t.tile === 'water');
   if (water) {
-    const dir = Math.abs(water.dx) >= Math.abs(water.dy)
-      ? (water.dx >= 0 ? 'e' : 'w')
-      : (water.dy >= 0 ? 's' : 'n');
-    return { actions: [{ type: 'move', direction: dir, distance: 1 }] };
+    return { actions: [{ type: 'move', to: { x: water.x, y: water.y } }] };
   }
   // Otherwise keep exploring.
   return { actions: [{ type: 'observe' }, { type: 'move', direction: 'n', distance: 3 }] };
