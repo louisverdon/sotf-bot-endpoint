@@ -26,24 +26,48 @@
 
 import http from 'node:http';
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { extractActions } from './sotf-contract.js';
 
 const DEFAULT_PORT = 8787;
 const MAX_BODY_BYTES = 64 * 1024; // the real request is tiny; reject anything large
 
+/** The editable behaviour program, read fresh on every call. */
+const BEHAVIOR_FILE = new URL('./behavior.json', import.meta.url);
+
+/** Used only when behavior.json is missing/unreadable, so a bot still gets a legal reply. */
+const DEFAULT_BEHAVIOR = { actions: [{ type: 'move', direction: 'n', distance: 1 }] };
+
 /**
- * Decide the bot's next program. STEP 1: a static reply — walk east. Replace the
- * body with your own logic (a rule, or a call to your LLM); richer context
- * (position, observation, history) arrives in a later SoTF version. Keep the
- * reply within the contract in sotf-contract.js or SoTF will ignore it.
+ * Decide the bot's next program. It reads `./behavior.json` on EVERY call and
+ * returns it as-is, so you change your bot's behaviour by editing that file — no
+ * code change, no restart; the next decision (~1/min) picks it up. SoTF loops the
+ * returned program (one `move` = keep walking). If the file can't be read a safe
+ * default is used; if it parses but isn't a valid program it is still sent (SoTF
+ * ignores it and your bot holds) and a warning is logged. Wire in your own logic —
+ * a rule or an LLM — by replacing this body. Keep the reply within the contract
+ * (sotf-contract.js).
  *
- * @param {object} input - the signed request body SoTF sent.
+ * @param {object} input - the signed request body SoTF sent (unused by default).
  * @returns {{ actions: object[] }}
  */
 export function decide(input) {
-  return {
-    actions: [{ type: 'move', direction: 'e', distance: 5 }],
-  };
+  let program;
+  try {
+    program = JSON.parse(readFileSync(BEHAVIOR_FILE, 'utf8'));
+  } catch (err) {
+    console.warn(
+      `[sotf-bot-endpoint] could not read behavior.json (${err.message}); using the default program.`,
+    );
+    return DEFAULT_BEHAVIOR;
+  }
+  if (!extractActions(program)) {
+    console.warn(
+      '[sotf-bot-endpoint] behavior.json is not a valid program — SoTF will ignore it and your bot will hold. See sotf-contract.js.',
+    );
+  }
+  return program;
 }
 
 /** Constant-time verify of the SoTF HMAC signature over the raw request body. */
@@ -88,12 +112,16 @@ export function buildServer() {
       if (tooLarge) return;
       const secret = process.env.SOTF_SHARED_SECRET;
       if (!secret) {
+        console.warn('[sotf-bot-endpoint] call received but SOTF_SHARED_SECRET is not set → 500');
         res.writeHead(500, { 'content-type': 'text/plain' });
         res.end('SOTF_SHARED_SECRET not configured');
         return;
       }
       const rawBody = Buffer.concat(chunks).toString('utf8');
       if (!verifySignature(secret, rawBody, req.headers['x-sotf-signature'])) {
+        console.warn(
+          '[sotf-bot-endpoint] call REJECTED: bad or missing x-sotf-signature — does your .env key match your SoTF key?',
+        );
         res.writeHead(401, { 'content-type': 'text/plain' });
         res.end('bad signature');
         return;
@@ -102,11 +130,18 @@ export function buildServer() {
       try {
         input = JSON.parse(rawBody);
       } catch {
+        console.warn('[sotf-bot-endpoint] call REJECTED: body was not valid JSON → 400');
         res.writeHead(400, { 'content-type': 'text/plain' });
         res.end('bad JSON');
         return;
       }
-      const out = JSON.stringify(decide(input));
+      const decision = decide(input);
+      const out = JSON.stringify(decision);
+      const n = Array.isArray(decision.actions) ? decision.actions.length : 0;
+      console.log(
+        `[sotf-bot-endpoint] ✓ called by bot ${input?.bot?.id ?? '?'} "${input?.bot?.name ?? '?'}" ` +
+          `at tick ${input?.tick ?? '?'} → returning ${n} action(s)`,
+      );
       res.writeHead(200, {
         'content-type': 'application/json',
         'content-length': Buffer.byteLength(out),

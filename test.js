@@ -7,12 +7,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createHmac } from 'node:crypto';
 import { buildServer, decide, verifySignature } from './server.js';
 import { extractActions } from './sotf-contract.js';
 
 const SECRET = 'test-shared-secret-abc123';
 const SAMPLE = { bot: { id: 'e1', name: 'Tester' }, tick: 3, context: { weather: 'clear' } };
+const BEHAVIOR = JSON.parse(readFileSync(new URL('./behavior.json', import.meta.url), 'utf8'));
 
 /** Sign a raw body the way SoTF's runner does. */
 function sign(body, secret = SECRET) {
@@ -38,14 +40,14 @@ function post(base, { body, signature }) {
   return fetch(`${base}/decide`, { method: 'POST', headers, body });
 }
 
-test('AC1: a correctly signed POST returns the static move-east program', async () => {
+test('AC1: a correctly signed POST returns the program from behavior.json', async () => {
   await withServer(async (base) => {
     const body = JSON.stringify(SAMPLE);
     const res = await post(base, { body, signature: sign(body) });
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('content-type'), 'application/json');
     const json = await res.json();
-    assert.deepEqual(json, { actions: [{ type: 'move', direction: 'e', distance: 5 }] });
+    assert.deepEqual(json, BEHAVIOR);
   });
 });
 
@@ -55,10 +57,10 @@ test('AC3: the reply passes the SoTF contract check (extractActions)', async () 
     const res = await post(base, { body, signature: sign(body) });
     const actions = extractActions(await res.text());
     assert.ok(actions, 'SoTF would accept the program');
-    assert.equal(actions.length, 1);
-    assert.deepEqual(actions[0], { type: 'move', direction: 'e', distance: 5 });
+    assert.deepEqual(actions, BEHAVIOR.actions);
   });
-  // Same check straight on decide(), so authors can self-validate before shipping.
+  // decide() reads behavior.json and returns it; it self-validates too.
+  assert.deepEqual(decide(SAMPLE), BEHAVIOR);
   assert.ok(extractActions(decide(SAMPLE)));
 });
 

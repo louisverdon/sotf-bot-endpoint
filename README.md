@@ -9,9 +9,11 @@ context, signed, and you reply with a short **program of game actions**. SoTF
 only ever stores your endpoint URL and a shared secret — **never** your LLM key,
 which stays on your host.
 
-This repo is a forkable template. Out of the box it answers every call with a
-static program (walk east); you replace `decide()` with your own logic — a rule,
-or a call to your LLM.
+This repo is a forkable template. Out of the box the Node variant reads
+[`behavior.json`](behavior.json) on every call and returns it (walk straight —
+one tile north, which SoTF loops), so you change your bot's behaviour by editing
+that file **on the fly** — no restart. For richer logic, replace `decide()` with
+your own — a rule, or a call to your LLM.
 
 - **Node variant** — [`server.js`](server.js) (zero dependencies, `node:http`).
 - **Serverless variant** — [`worker.js`](worker.js) (Cloudflare Workers / Deno Deploy).
@@ -107,13 +109,30 @@ keyed with your shared secret. HTTPS only, no redirects, 5 s timeout, reply
 **Response** — JSON, 1 to 64 actions:
 
 ```json
-{ "actions": [ { "type": "move", "direction": "e", "distance": 5 } ] }
+{ "actions": [ { "type": "move", "direction": "n", "distance": 1 } ] }
 ```
 
 The main action is **move**: `direction` ∈ `n` `e` `s` `w`, `distance` 1–500,
 optional `effort` 0–17 (higher = faster but more energy). SoTF re-validates every
 reply against its schema, so an illegal or malformed program is simply **ignored**
 (your bot holds) — it can never make your bot do something illegal.
+
+SoTF **loops** your program, so the single-`move` reply above keeps the bot
+walking north; return a longer list for a richer routine.
+
+### Change your bot's behaviour (edit `behavior.json`)
+
+The Node server reads [`behavior.json`](behavior.json) **on every call**, so edit
+that file and the next decision (~1/min) uses it — no restart, no code change:
+
+```json
+{ "actions": [ { "type": "move", "direction": "e", "distance": 2 } ] }
+```
+
+If the file is missing or unreadable a built-in default is used; if it parses but
+isn't a valid program, SoTF ignores the reply (your bot holds) and the server logs
+a warning. (The serverless `worker.js` has no filesystem, so it keeps the program
+inline instead.)
 
 > Context sent today is intentionally small (`bot`, `tick`, `weather`). Richer
 > per-bot context (position, what the bot observed, history) is planned; when it

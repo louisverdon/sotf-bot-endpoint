@@ -22,6 +22,7 @@
     "server.js",
     "run.js",
     "sotf-contract.js",
+    "behavior.json",
     "worker.js",
     "README.md",
     "LICENSE",

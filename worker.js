@@ -42,13 +42,17 @@ async function verifySignature(secret, rawBody, header) {
 }
 
 /**
- * Decide the bot's next program. STEP 1: a static reply — walk east. Replace the
- * body with your own logic (see the commented LLM example at the bottom). Keep
- * the reply within the contract in sotf-contract.js or SoTF will ignore it.
+ * Decide the bot's next program — a static reply: walk straight, one tile north
+ * at a time (SoTF loops it, so the bot keeps walking north). Serverless hosts
+ * have no local filesystem, so this variant keeps the program inline: edit it
+ * here. (The Node `server.js` instead reads `./behavior.json` on every call, so
+ * you can change behaviour without editing code.) Replace the body with your own
+ * logic — see the commented LLM example at the bottom. Keep the reply within the
+ * contract in sotf-contract.js or SoTF will ignore it.
  */
 function decide(input) {
   return {
-    actions: [{ type: 'move', direction: 'e', distance: 5 }],
+    actions: [{ type: 'move', direction: 'n', distance: 1 }],
   };
 }
 
@@ -65,6 +69,9 @@ export default {
     const rawBody = await request.text();
     const ok = await verifySignature(secret, rawBody, request.headers.get('x-sotf-signature'));
     if (!ok) {
+      console.warn(
+        '[sotf-bot-endpoint] call REJECTED: bad or missing x-sotf-signature — does your key match your SoTF key?',
+      );
       return new Response('bad signature', { status: 401 });
     }
 
@@ -72,10 +79,16 @@ export default {
     try {
       input = JSON.parse(rawBody);
     } catch {
+      console.warn('[sotf-bot-endpoint] call REJECTED: body was not valid JSON → 400');
       return new Response('bad JSON', { status: 400 });
     }
 
     const decision = decide(input);
+    const n = Array.isArray(decision.actions) ? decision.actions.length : 0;
+    console.log(
+      `[sotf-bot-endpoint] ✓ called by bot ${input?.bot?.id ?? '?'} "${input?.bot?.name ?? '?'}" ` +
+        `at tick ${input?.tick ?? '?'} → returning ${n} action(s)`,
+    );
     return new Response(JSON.stringify(decision), {
       headers: { 'content-type': 'application/json' },
     });
