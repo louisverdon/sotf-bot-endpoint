@@ -99,12 +99,36 @@ self-validate a program before you ship it.
 **Request** — `POST`, JSON, signed:
 
 ```json
-{ "bot": { "id": "...", "name": "..." }, "tick": 123, "context": { "weather": "clear" } }
+{
+  "v": 2,
+  "bot": { "id": "...", "name": "..." },
+  "tick": 123,
+  "context": { "weather": "clear" },
+  "self": { "x": 240, "y": 251, "facing": "north", "energy": 95, "health": 100 },
+  "vision": {
+    "at": { "x": 240, "y": 251 },
+    "tiles": [ { "dx": 1, "dy": 0, "tile": "water", "edge": false } ],
+    "bots":  [ { "dx": -3, "dy": 2 } ]
+  },
+  "history": [ { "tick": 128, "n": 1 } ]
+}
 ```
 
 with header `x-sotf-signature: sha256=<hex HMAC-SHA256 of the raw request body>`,
 keyed with your shared secret. HTTPS only, no redirects, 5 s timeout, reply
 ≤ 16 KiB.
+
+The request is **versioned** (`v`) and only grows — new fields are added, never
+removed — so your clone keeps working across SoTF updates. The context fields:
+
+- **`self`** — your bot's own state: absolute position `x`/`y`, `facing`
+  (`north`/`east`/`south`/`west`), `energy`, `health`.
+- **`vision`** — what your bot saw at its last `observe`, or `null` if it hasn't
+  observed yet. `at` is where it observed (absolute); `tiles` and `bots` are
+  **relative** offsets (`dx`/`dy`) from the bot, with each tile's terrain and an
+  `edge` flag (true past the world border).
+- **`history`** — the last few decisions, compact: `tick`, action count `n`, and
+  `fallback: true` if SoTF had to fall back (your endpoint was unreachable then).
 
 **Response** — JSON, 1 to 64 actions:
 
@@ -134,15 +158,33 @@ isn't a valid program, SoTF ignores the reply (your bot holds) and the server lo
 a warning. (The serverless `worker.js` has no filesystem, so it keeps the program
 inline instead.)
 
-> Context sent today is intentionally small (`bot`, `tick`, `weather`). Richer
-> per-bot context (position, what the bot observed, history) is planned; when it
-> lands the request will be versioned so existing clones keep working.
-
 ## Writing your own logic
 
-Edit `decide(input)` in `server.js` (or `worker.js`). It receives the request
-body and returns `{ actions: [...] }`. A commented example of calling an LLM with
-*your own* API key is at the bottom of each file.
+Edit `decide(input)` in `server.js` (or `worker.js`). It receives the full signed
+request body (see the contract above) and returns `{ actions: [...] }`. The
+behaviour-driven default ignores `input`; branch on it to react to the situation:
+
+```js
+export function decide(input) {
+  // Low on energy? Rest.
+  if (input?.self?.health > 0 && input?.self?.energy < 20) {
+    return { actions: [{ type: 'rest', ticks: 200 }] };
+  }
+  // Saw water last observe? Step toward it (tiles are relative to the bot).
+  const water = input?.vision?.tiles?.find((t) => t.tile === 'water');
+  if (water) {
+    const dir = Math.abs(water.dx) >= Math.abs(water.dy)
+      ? (water.dx >= 0 ? 'e' : 'w')
+      : (water.dy >= 0 ? 's' : 'n');
+    return { actions: [{ type: 'move', direction: dir, distance: 1 }] };
+  }
+  // Otherwise keep exploring.
+  return { actions: [{ type: 'observe' }, { type: 'move', direction: 'n', distance: 3 }] };
+}
+```
+
+A commented example of calling an LLM with *your own* API key is at the bottom of
+each file.
 
 ## Environment
 

@@ -4,11 +4,30 @@
  *
  * Source of truth (keep in sync): SoTF `functions/src/endpointSafety.ts`
  * (`extractActions`, `MAX_ACTIONS`) and `functions/src/movement.ts`
- * (`MOVE_DIRECTIONS`, `MAX_MOVE_DISTANCE`, `MAX_MOVE_EFFORT`). Contract version
- * tracks the `move` action shape introduced in SoTF US-57.
+ * (`MOVE_DIRECTIONS`, `MAX_MOVE_DISTANCE`, `MAX_MOVE_EFFORT`).
+ *
+ * The request SoTF POSTs is versioned (`v`) and only ever GROWS — new fields are
+ * added, never removed or renamed — so an older clone that ignores the extra
+ * fields keeps working. Version 2 adds the per-bot context `self`, `vision` and
+ * `history` next to the original `bot` / `tick` / `context`:
+ *
+ *   {
+ *     v: 2,
+ *     bot: { id, name }, tick, context: { weather },
+ *     self:   { x, y, facing, energy, health },        // the bot's own state
+ *     vision: {                                         // last `observe`; null until it observes
+ *       at: { x, y },                                   // where it observed (absolute)
+ *       tiles: [ { dx, dy, tile, edge } ],              // perceived cells, RELATIVE offsets
+ *       bots:  [ { dx, dy } ]                           // perceived bots, RELATIVE offsets
+ *     },
+ *     history: [ { tick, n, fallback? } ]               // the last few decisions, compact
+ *   }
+ *
+ * Only the RESPONSE shape (below) is validated here; the request fields are yours
+ * to read or ignore.
  */
 
-export const CONTRACT_VERSION = 1;
+export const CONTRACT_VERSION = 2;
 
 export const MOVE_DIRECTIONS = ['n', 'e', 's', 'w'];
 export const MAX_MOVE_DISTANCE = 500;

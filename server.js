@@ -8,8 +8,9 @@
  * reply with a *program* of game actions. SoTF stores only your endpoint URL and
  * a shared secret — never your LLM key, which stays a secret on YOUR host.
  *
- * Contract (frozen, see sotf-contract.js):
- *   Request  POST, JSON, signed: { bot: { id, name }, tick, context: { weather } }
+ * Contract (versioned + additive, see sotf-contract.js):
+ *   Request  POST, JSON, signed: { v, bot:{id,name}, tick, context:{weather},
+ *            self, vision, history }  (new fields only grow; ignore what you don't use)
  *            header  x-sotf-signature: sha256=<hex HMAC-SHA256 of the raw body>
  *   Response JSON: { actions: [ ...game actions... ] }   (1..64 actions)
  *
@@ -49,7 +50,9 @@ const DEFAULT_BEHAVIOR = { actions: [{ type: 'move', direction: 'n', distance: 1
  * a rule or an LLM — by replacing this body. Keep the reply within the contract
  * (sotf-contract.js).
  *
- * @param {object} input - the signed request body SoTF sent (unused by default).
+ * @param {object} input - the signed request body SoTF sent: { v, bot, tick,
+ *   context, self, vision, history } (see sotf-contract.js / README). Unused by
+ *   the behaviour-driven default; branch on `input.self` / `input.vision` to react.
  * @returns {{ actions: object[] }}
  */
 export function decide(input) {

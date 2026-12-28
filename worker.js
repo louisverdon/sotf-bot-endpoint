@@ -8,8 +8,9 @@
  *                        Generate my SoTF key). One key for all your endpoint bots.
  *   ANTHROPIC_API_KEY  : your own LLM key (only if you wire up the LLM below).
  *
- * Contract (see sotf-contract.js):
- *   Request  POST, JSON, signed: { bot: { id, name }, tick, context: { weather } }
+ * Contract (versioned + additive, see sotf-contract.js):
+ *   Request  POST, JSON, signed: { v, bot:{id,name}, tick, context:{weather},
+ *            self, vision, history }  (new fields only grow; ignore what you don't use)
  *            header  x-sotf-signature: sha256=<hex HMAC-SHA256 of the raw body>
  *   Response JSON: { actions: [ ...game actions... ] }   (1..64 actions)
  *
@@ -47,8 +48,12 @@ async function verifySignature(secret, rawBody, header) {
  * have no local filesystem, so this variant keeps the program inline: edit it
  * here. (The Node `server.js` instead reads `./behavior.json` on every call, so
  * you can change behaviour without editing code.) Replace the body with your own
- * logic — see the commented LLM example at the bottom. Keep the reply within the
+ * logic — branch on `input.self` / `input.vision` (see the README example), or
+ * call your LLM (commented example at the bottom). Keep the reply within the
  * contract in sotf-contract.js or SoTF will ignore it.
+ *
+ * @param {object} input - the signed request body: { v, bot, tick, context,
+ *   self, vision, history }. Unused by this static default.
  */
 function decide(input) {
   return {
