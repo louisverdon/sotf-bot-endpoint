@@ -144,7 +144,9 @@ The main action is **move**, in two forms: by compass `direction` ∈ `n` `e` `s
 optional `effort` 0–17 (higher = faster but more energy). A `to` coordinate can be
 a value expression — including a **remembered** one: `remember` stores a value
 under a name and `{ "var": "name" }` reads it back (the memory survives across
-calls), so a bot can keep a coordinate from one decision and walk to it in a later one. SoTF re-validates every
+calls), so a bot can keep a coordinate from one decision and walk to it in a later one. Beyond `move`, a program
+can use actions like `observe`, `rest`, `remember`, `signal` (broadcast a marker other bots can react to),
+`if` and `think` — the full list and schema are in SoTF's in-app docs. SoTF re-validates every
 reply against its schema, so an illegal or malformed program is simply **ignored**
 (your bot holds) — it can never make your bot do something illegal.
 
