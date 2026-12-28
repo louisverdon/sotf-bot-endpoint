@@ -44,12 +44,21 @@ function isIntIn(v, min, max) {
   return typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max;
 }
 
+// A `move { to }` coordinate component: a non-negative integer within the sanity
+// cap, OR a value expression (any non-null object — e.g. a remembered coordinate
+// `{ var }`, a `{ sense }`, or `{ op }`), left to SoTF's own validator. A
+// string/boolean/null is rejected outright.
+function coordComponentOk(v) {
+  if (typeof v === 'number') return isIntIn(v, 0, MAX_COORD);
+  return typeof v === 'object' && v !== null;
+}
+
 /**
  * Re-validate the numeric/literal fields of the two parametric `move` forms:
  *   { type:'move', direction, distance, effort? }   — walk a compass direction
  *   { type:'move', to:{x,y}, distance?, effort? }   — walk to an absolute coord
- * `to` must be plain non-negative integers (a coordinate cannot be an expression),
- * and `to` + `direction` together is a conflict. Non-numeric distance/effort are
+ * each of `to.x`/`to.y` is a non-negative integer or a value expression (e.g. a
+ * remembered coordinate `{ var }`), and `to` + `direction` together is a conflict. Non-numeric distance/effort are
  * Value expressions, left to the SoTF client validator. Legacy `move{distance}`,
  * `run` and `swim` are not inspected. Walks `then`/`else`/`while`.
  */
@@ -61,7 +70,7 @@ function moveActionsValid(list, depth) {
     if (a.type === 'move' && a.to !== undefined) {
       if (a.direction !== undefined) return false; // `to` + `direction` conflict
       if (typeof a.to !== 'object' || a.to === null) return false;
-      if (!isIntIn(a.to.x, 0, MAX_COORD) || !isIntIn(a.to.y, 0, MAX_COORD)) return false;
+      if (!coordComponentOk(a.to.x) || !coordComponentOk(a.to.y)) return false;
       if (typeof a.distance === 'number' && !isIntIn(a.distance, 1, MAX_MOVE_DISTANCE)) return false;
       if (typeof a.effort === 'number' && !isIntIn(a.effort, 0, MAX_MOVE_EFFORT)) return false;
     } else if (a.type === 'move' && (a.direction !== undefined || a.effort !== undefined)) {

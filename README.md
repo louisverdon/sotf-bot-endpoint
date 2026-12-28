@@ -141,7 +141,10 @@ removed — so your clone keeps working across SoTF updates. The context fields:
 The main action is **move**, in two forms: by compass `direction` ∈ `n` `e` `s`
 `w` with a `distance` 1–500, or toward an absolute coordinate with
 `to: { x, y }` (walks there and stops; optional `distance` caps it). Both take an
-optional `effort` 0–17 (higher = faster but more energy). SoTF re-validates every
+optional `effort` 0–17 (higher = faster but more energy). A `to` coordinate can be
+a value expression — including a **remembered** one: `remember` stores a value
+under a name and `{ "var": "name" }` reads it back (the memory survives across
+calls), so a bot can keep a coordinate from one decision and walk to it in a later one. SoTF re-validates every
 reply against its schema, so an illegal or malformed program is simply **ignored**
 (your bot holds) — it can never make your bot do something illegal.
 

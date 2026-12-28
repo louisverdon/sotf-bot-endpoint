@@ -108,6 +108,11 @@ test('contract: accepts move { to } and rejects a malformed one (v3)', () => {
   assert.ok(extractActions({ actions: [{ type: 'move', to: { x: 0, y: 0 }, distance: 5, effort: 2 }] }));
   assert.equal(extractActions({ actions: [{ type: 'move', to: { x: -1, y: 0 } }] }), null);
   assert.equal(extractActions({ actions: [{ type: 'move', to: { x: 1, y: 2 }, direction: 'n' }] }), null);
+  // A coordinate may be a value expression (e.g. a remembered coordinate); a
+  // string/boolean coordinate is rejected. `remember` is a plain action.
+  assert.ok(extractActions({ actions: [{ type: 'move', to: { x: { var: 'fx' }, y: { sense: 'selfY' } } }] }));
+  assert.equal(extractActions({ actions: [{ type: 'move', to: { x: 'nope', y: 2 } }] }), null);
+  assert.ok(extractActions({ actions: [{ type: 'remember', name: 'home', value: { sense: 'selfX' } }] }));
 });
 
 test('verifySignature: accepts a good signature, rejects tampering and a missing header', () => {
