@@ -113,6 +113,9 @@ test('contract: accepts move { to } and rejects a malformed one (v3)', () => {
   assert.ok(extractActions({ actions: [{ type: 'move', to: { x: { var: 'fx' }, y: { sense: 'selfY' } } }] }));
   assert.equal(extractActions({ actions: [{ type: 'move', to: { x: 'nope', y: 2 } }] }), null);
   assert.ok(extractActions({ actions: [{ type: 'remember', name: 'home', value: { sense: 'selfX' } }] }));
+  // A `repeat` body is walked: a bad move inside `do` is rejected, a good one accepted.
+  assert.ok(extractActions({ actions: [{ type: 'repeat', times: 3, do: [{ type: 'move', direction: 'n', distance: 2 }] }] }));
+  assert.equal(extractActions({ actions: [{ type: 'repeat', times: 3, do: [{ type: 'move', direction: 'q', distance: 1 }] }] }), null);
 });
 
 test('verifySignature: accepts a good signature, rejects tampering and a missing header', () => {

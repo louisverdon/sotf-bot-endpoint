@@ -60,7 +60,7 @@ function coordComponentOk(v) {
  * each of `to.x`/`to.y` is a non-negative integer or a value expression (e.g. a
  * remembered coordinate `{ var }`), and `to` + `direction` together is a conflict. Non-numeric distance/effort are
  * Value expressions, left to the SoTF client validator. Legacy `move{distance}`,
- * `run` and `swim` are not inspected. Walks `then`/`else`/`while`.
+ * `run` and `swim` are not inspected. Walks `then`/`else`/`while`/`do`.
  */
 function moveActionsValid(list, depth) {
   if (!Array.isArray(list)) return true;
@@ -81,6 +81,7 @@ function moveActionsValid(list, depth) {
     if (!moveActionsValid(a.then, depth + 1)) return false;
     if (!moveActionsValid(a.else, depth + 1)) return false;
     if (!moveActionsValid(a.while, depth + 1)) return false;
+    if (!moveActionsValid(a.do, depth + 1)) return false; // a `repeat` body
   }
   return true;
 }
