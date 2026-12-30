@@ -6,16 +6,18 @@
  * (`extractActions`, `MAX_ACTIONS`) and `functions/src/movement.ts`
  * (`MOVE_DIRECTIONS`, `MAX_MOVE_DISTANCE`, `MAX_MOVE_EFFORT`).
  *
- * The request SoTF POSTs is versioned (`v`) and only ever GROWS — new fields are
- * added, never removed or renamed — so an older clone that ignores the extra
- * fields keeps working. Version 2 added the per-bot context `self`, `vision` and
- * `history` next to the original `bot` / `tick` / `context`. Version 3 adds the
+ * The request SoTF POSTs is versioned (`v`) and generally GROWS — new fields are
+ * added — so an older clone that ignores the extra fields keeps working. One
+ * exception: the `context` object (which carried the world weather) was removed
+ * when the weather feed was dropped, so the request no longer includes it; delete
+ * any code that reads `context`. Version 2 added the per-bot context `self`,
+ * `vision` and `history` next to `bot` / `tick`. Version 3 adds the
  * ABSOLUTE coordinate `x`/`y` to each perceived cell and bot (next to the relative
  * `dx`/`dy`), so you can hand a seen cell straight to a `move { to }`:
  *
  *   {
  *     v: 3,
- *     bot: { id, name }, tick, context: { weather },
+ *     bot: { id, name }, tick,
  *     self:   { x, y, facing, energy, health },        // the bot's own state
  *     vision: {                                         // last `observe`; null until it observes
  *       at: { x, y },                                   // where it observed (absolute)

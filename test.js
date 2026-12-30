@@ -13,7 +13,7 @@ import { buildServer, decide, verifySignature } from './server.js';
 import { extractActions } from './sotf-contract.js';
 
 const SECRET = 'test-shared-secret-abc123';
-const SAMPLE = { bot: { id: 'e1', name: 'Tester' }, tick: 3, context: { weather: 'clear' } };
+const SAMPLE = { bot: { id: 'e1', name: 'Tester' }, tick: 3 };
 const BEHAVIOR = JSON.parse(readFileSync(new URL('./behavior.json', import.meta.url), 'utf8'));
 
 /** Sign a raw body the way SoTF's runner does. */

@@ -9,8 +9,8 @@
  *   ANTHROPIC_API_KEY  : your own LLM key (only if you wire up the LLM below).
  *
  * Contract (versioned + additive, see sotf-contract.js):
- *   Request  POST, JSON, signed: { v, bot:{id,name}, tick, context:{weather},
- *            self, vision, history }  (new fields only grow; ignore what you don't use)
+ *   Request  POST, JSON, signed: { v, bot:{id,name}, tick,
+ *            self, vision, history }  (fields generally grow; ignore what you don't use)
  *            header  x-sotf-signature: sha256=<hex HMAC-SHA256 of the raw body>
  *   Response JSON: { actions: [ ...game actions... ] }   (1..64 actions)
  *
@@ -52,7 +52,7 @@ async function verifySignature(secret, rawBody, header) {
  * call your LLM (commented example at the bottom). Keep the reply within the
  * contract in sotf-contract.js or SoTF will ignore it.
  *
- * @param {object} input - the signed request body: { v, bot, tick, context,
+ * @param {object} input - the signed request body: { v, bot, tick,
  *   self, vision, history }. Unused by this static default.
  */
 function decide(input) {

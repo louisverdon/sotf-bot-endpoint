@@ -103,7 +103,6 @@ self-validate a program before you ship it.
   "v": 3,
   "bot": { "id": "...", "name": "..." },
   "tick": 123,
-  "context": { "weather": "clear" },
   "self": { "x": 240, "y": 251, "facing": "north", "energy": 95, "health": 100 },
   "vision": {
     "at": { "x": 240, "y": 251 },
@@ -118,8 +117,11 @@ with header `x-sotf-signature: sha256=<hex HMAC-SHA256 of the raw request body>`
 keyed with your shared secret. HTTPS only, no redirects, 5 s timeout, reply
 ≤ 16 KiB.
 
-The request is **versioned** (`v`) and only grows — new fields are added, never
-removed — so your clone keeps working across SoTF updates. The context fields:
+The request is **versioned** (`v`). It carried a `context` object (the world
+weather) in earlier versions; the weather feed has since been removed, so the
+request no longer includes `context` — delete any code that reads it. Apart from
+that removal the request only grows (new fields are added, not removed), so your
+clone keeps working across SoTF updates. The fields:
 
 - **`self`** — your bot's own state: absolute position `x`/`y`, `facing`
   (`north`/`east`/`south`/`west`), `energy`, `health`.
